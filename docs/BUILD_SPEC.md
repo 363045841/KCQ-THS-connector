@@ -251,7 +251,7 @@ class ThsApiError(Exception):
   "sessionId": <见 §7.4>,
   "currency": currency or None,
   "providerRef": {"thscode": thscode, "assetType": asset_type},
-  "capabilities": {"bars": {"periods": ["daily"], "adjustments": <见 §7.5>}},
+  "capabilities": {"bars": {"periods": ["D"], "adjustments": <见 §7.5>}},
 }
 ```
 
@@ -290,7 +290,7 @@ KCQ 合法值仅：`stock|index|fund|etf|future|option|forex|crypto|unknown`。
 
 | 条件 | 行为 |
 |---|---|
-| `period != "daily"` | 抛 `ThsApiError("UNSUPPORTED_CAPABILITY")` |
+| `period != "D"` | 抛 `ThsApiError("UNSUPPORTED_CAPABILITY")` |
 | `adjustment == "splits"` | `UNSUPPORTED_CAPABILITY` |
 | `adjustment != "none"` 且 `assetType != "a-share"` | `UNSUPPORTED_CAPABILITY` |
 | 无法从 `providerRef` / `symbol` 解析出 thscode | `INVALID_REQUEST` |
@@ -366,7 +366,7 @@ older_data = "exhausted" if (capped or len(items) < limit) else "available"
 ```python
 {
   "instrumentId": instrument_id,       # 原样回传请求的 instrument.id
-  "period": "daily",
+  "period": "D",
   "adjustment": <原样回传>,
   "barAggregation": <原样回传>,
   "timezone": "Asia/Shanghai",         # 恒为上海时区
@@ -441,7 +441,7 @@ KCQ 的 `httpTransport.ts:86-99` **只在 `!res.ok` 分支解析错误信封**�
   "latencyMs": 42,
   "capabilities": {
     "instrumentTypes": ["stock","index","etf","fund","future","option"],
-    "bars": {"periods": ["daily"], "adjustments": ["none","qfq","hfq"]},
+    "bars": {"periods": ["D"], "adjustments": ["none","qfq","hfq"]},
     "tradingCalendar": true
   }
 }, "requestId": "…"}
@@ -487,7 +487,7 @@ KCQ 的 `httpTransport.ts:86-99` **只在 `!res.ok` 分支解析错误信封**�
 - `adjust` 映射：`none→none`、`qfq→forward`、`hfq→backward`，且 A 股才传
 - `splits` → `UNSUPPORTED_CAPABILITY`
 - 指数 + `adjust=qfq` → `UNSUPPORTED_CAPABILITY`
-- `period="1min"` → `UNSUPPORTED_CAPABILITY`
+- `period="1"` → `UNSUPPORTED_CAPABILITY`
 - 显式传 start/end（断言 params 里两者都在）
 
 **`test_catalog.py`**
@@ -500,7 +500,7 @@ KCQ 的 `httpTransport.ts:86-99` **只在 `!res.ok` 分支解析错误信封**�
 - 4 个 V1 端点 + health 各 200
 - 成功信封恰为 `{"data","requestId"}`
 - 错误信封恰为 `{"error":{"code","message"},"requestId"}`
-- probe 的 `periods == ["daily"]`
+- probe 的 `periods == ["D"]`
 - `source_id != "ths"` → 404
 - `timeshare` → `UNSUPPORTED_CAPABILITY`
 
@@ -545,10 +545,10 @@ uv run python ./server.py         # 监听 127.0.0.1:8092
 
 ```powershell
 curl.exe 127.0.0.1:8092/api/v1/market-data/sources/ths/probe
-# 期望：status=online，periods 仅含 daily
+# 期望：status=online，periods 仅含 D
 curl.exe -X POST 127.0.0.1:8092/api/v1/market-data/bars `
   -H 'Content-Type: application/json' `
-  -d '{"sourceId":"ths","instrument":{"id":"ths:600519.SH","symbol":"600519.SH","exchange":"SH","providerRef":{"thscode":"600519.SH","assetType":"a-share"}},"period":"daily","adjustment":"none","barAggregation":"original","limit":30}'
+  -d '{"sourceId":"ths","instrument":{"id":"ths:600519.SH","symbol":"600519.SH","exchange":"SH","providerRef":{"thscode":"600519.SH","assetType":"a-share"}},"period":"D","adjustment":"none","barAggregation":"original","limit":30}'
 # 期望：items 约 30 根，volumeUnit=="share"，timezone=="Asia/Shanghai"
 ```
 

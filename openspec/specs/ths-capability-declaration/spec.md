@@ -11,7 +11,7 @@ KCQ 的 `SourceRouter` 依据 probe 返回的 `capabilities` 在请求前筛选�
 ### Requirement: 只声明实际支持的能力
 
 系统 SHALL 在 probe 响应中只声明实际实现的能力。
-`capabilities.bars.periods` SHALL 恰为 `["daily"]`，SHALL NOT 包含任何分钟级或更高周期。
+`capabilities.bars.periods` SHALL 恰为 `["D"]`，SHALL NOT 包含任何分钟级或更高周期。
 
 理由：同花顺端外只提供日线级行情——A 股分钟线/分时未开放外部接入（上游返回 `2004`），
 期货与期权端外仅有日线。声明分钟级而实际返回日线属于**静默数据错误**。
@@ -19,7 +19,7 @@ KCQ 的 `SourceRouter` 依据 probe 返回的 `capabilities` 在请求前筛选�
 #### Scenario: 周期声明
 
 - **WHEN** 调用 probe
-- **THEN** `capabilities.bars.periods` 等于 `["daily"]`
+- **THEN** `capabilities.bars.periods` 等于 `["D"]`
 
 #### Scenario: 未实现能力不得出现
 
@@ -33,7 +33,7 @@ SHALL NOT 通过返回伪造周期数据来"兼容"请求。
 
 #### Scenario: 请求分钟级周期
 
-- **WHEN** 客户端请求 `period=1min`
+- **WHEN** 客户端请求 `period=1`
 - **THEN** 返回 400 `UNSUPPORTED_CAPABILITY`（属 `SOURCE_REJECTION_CODES`），
   由 `SourceRouter` 流转到 MT5/gotdx 等支持该周期的源
 

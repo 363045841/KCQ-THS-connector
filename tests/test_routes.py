@@ -23,7 +23,7 @@ BARS_BODY = {
         "exchange": "SH",
         "providerRef": {"thscode": "600519.SH", "assetType": "a-share"},
     },
-    "period": "daily",
+    "period": "D",
     "adjustment": "none",
     "barAggregation": "original",
     "limit": 30,
@@ -44,7 +44,7 @@ def test_probe_declares_daily_only(client, fake_upstream):
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["status"] == "online"
-    assert data["capabilities"]["bars"]["periods"] == ["daily"]
+    assert data["capabilities"]["bars"]["periods"] == ["D"]
     for absent in ["liveBars", "timeShare", "timeShareRange", "depth", "marketTicks"]:
         assert absent not in data["capabilities"]
 
@@ -84,7 +84,7 @@ def test_bars_success_envelope(client, fake_upstream):
 
 def test_bars_unsupported_period_returns_error_envelope(client, fake_upstream):
     """请求 1min → 400 + UNSUPPORTED_CAPABILITY（触发 KCQ 源流转）。"""
-    body = {**BARS_BODY, "period": "1min"}
+    body = {**BARS_BODY, "period": "1"}
     response = client.post("/api/v1/market-data/bars", json=body)
     # 必须非 2xx：KCQ httpTransport 只在 !res.ok 分支解析错误信封
     assert response.status_code == 400

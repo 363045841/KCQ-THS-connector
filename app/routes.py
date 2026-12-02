@@ -50,7 +50,7 @@ async def probe(source_id: str, request: Request):
     settings = _get_settings(request)
     capabilities = {
         "instrumentTypes": ["stock", "index", "etf", "fund", "future", "option"],
-        "bars": {"periods": ["daily"], "adjustments": ["none", "qfq", "hfq"]},
+        "bars": {"periods": ["D"], "adjustments": ["none", "qfq", "hfq"]},
         "tradingCalendar": True,
     }
 

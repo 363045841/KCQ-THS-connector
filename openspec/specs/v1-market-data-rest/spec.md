@@ -47,7 +47,7 @@ trading-calendar / timeshare），让前端 core 行情层把本连接器当作�
 #### Scenario: 上游可达
 
 - **WHEN** 已配置有效 key 且上游可达
-- **THEN** `data.status` 为 `online`，`capabilities.bars.periods` 为 `["daily"]`
+- **THEN** `data.status` 为 `online`，`capabilities.bars.periods` 为 `["D"]`
 - **THEN** 响应不含任何未实现能力的字段
 
 #### Scenario: 未配置 key

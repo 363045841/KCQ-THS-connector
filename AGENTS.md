@@ -54,7 +54,7 @@ KCQ 的同花顺（fuyao）日线行情连接器：httpx 访问
 
 ## Domain Invariants
 
-- **只提供 `daily`**：同花顺端外无分钟级行情，probe 的 `periods` 只能是 `["daily"]`。
+- **只提供 `D`**：同花顺端外无分钟级行情，probe 的 `periods` 只能是 `["D"]`。
   写实是功能：KCQ `SourceRouter` 据此在请求 `1min` 时自动流转到 MT5/gotdx。
 - **`1002` 歧义**：必须读 message——含 `Unknown thscode` → `INSTRUMENT_NOT_FOUND`
   （可触发源流转）；否则 → `INVALID_REQUEST`（不流转）。

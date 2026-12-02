@@ -86,7 +86,7 @@ def test_build_descriptor_structure():
     assert descriptor["sessionId"] == "CN"
     # providerRef 是唯一路由依据
     assert descriptor["providerRef"] == {"thscode": "600519.SH", "assetType": "a-share"}
-    assert descriptor["capabilities"]["bars"]["periods"] == ["daily"]
+    assert descriptor["capabilities"]["bars"]["periods"] == ["D"]
 
 
 def test_build_descriptor_handles_null_exchange_and_currency():

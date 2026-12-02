@@ -18,7 +18,7 @@ _TRADING_DAY_TO_CALENDAR = 1.6
 _WINDOW_MARGIN_DAYS = 10
 
 # 仅支持日线（同花顺端外无分钟级行情）
-SUPPORTED_PERIOD = "daily"
+SUPPORTED_PERIOD = "D"
 
 # 上游 asset_type → (历史K线端点, 时间字段名, 是否支持 adjust 参数, 周期参数名, 周期值)
 #

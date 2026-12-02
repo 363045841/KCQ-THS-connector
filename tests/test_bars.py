@@ -57,7 +57,7 @@ async def test_routes_to_correct_endpoint(
     await bars.fetch_bars(
         fake_upstream,
         instrument=instrument(thscode, asset_type),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -74,7 +74,7 @@ async def test_date_ms_field_parsed(fake_upstream, asset_type):
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", asset_type),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -91,7 +91,7 @@ async def test_timestamp_field_parsed(fake_upstream, asset_type):
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("IC2612.CFE", asset_type),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -117,7 +117,7 @@ async def test_volume_unit_is_explicit(fake_upstream, asset_type, expected_unit)
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", asset_type),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -137,7 +137,7 @@ async def test_adjust_mapping_for_a_share(fake_upstream, adjustment, expected_pa
     await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", "a-share"),
-        period="daily",
+        period="D",
         adjustment=adjustment,
         bar_aggregation="original",
         limit=10,
@@ -157,7 +157,7 @@ async def test_adjust_not_sent_for_non_a_share(fake_upstream, asset_type):
     await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("000001.SH", asset_type),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -174,7 +174,7 @@ async def test_splits_rejected(fake_upstream):
         await bars.fetch_bars(
             fake_upstream,
             instrument=instrument("600519.SH", "a-share"),
-            period="daily",
+            period="D",
             adjustment="splits",
             bar_aggregation="original",
             limit=10,
@@ -191,7 +191,7 @@ async def test_adjust_rejected_for_non_a_share(fake_upstream, asset_type):
         await bars.fetch_bars(
             fake_upstream,
             instrument=instrument("000001.SH", asset_type),
-            period="daily",
+            period="D",
             adjustment="qfq",
             bar_aggregation="original",
             limit=10,
@@ -201,7 +201,7 @@ async def test_adjust_rejected_for_non_a_share(fake_upstream, asset_type):
     assert exc.value.kcq_code == "UNSUPPORTED_CAPABILITY"
 
 
-@pytest.mark.parametrize("period", ["1min", "5min", "60min", "weekly", "monthly", "4h"])
+@pytest.mark.parametrize("period", ["1", "5", "60", "W", "M", "240"])
 async def test_non_daily_period_rejected(fake_upstream, period):
     """只支持日线；其他周期一律 UNSUPPORTED_CAPABILITY（触发源流转）。"""
     with pytest.raises(ThsApiError) as exc:
@@ -224,7 +224,7 @@ async def test_start_and_end_always_sent(fake_upstream):
     await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("IC2612.CFE", "futures"),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=30,
@@ -253,7 +253,7 @@ async def test_period_parameter_per_domain(
     await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", asset_type),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -274,7 +274,7 @@ async def test_limit_truncates_to_last_items(fake_upstream):
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", "a-share"),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
@@ -291,7 +291,7 @@ async def test_response_echoes_request_fields(fake_upstream):
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", "a-share"),
-        period="daily",
+        period="D",
         adjustment="qfq",
         bar_aggregation="aligned",
         limit=10,
@@ -299,7 +299,7 @@ async def test_response_echoes_request_fields(fake_upstream):
         now_ms=NOW,
     )
     assert result["instrumentId"] == "ths:600519.SH"
-    assert result["period"] == "daily"
+    assert result["period"] == "D"
     assert result["adjustment"] == "qfq"
     assert result["barAggregation"] == "aligned"
     assert result["timezone"] == "Asia/Shanghai"
@@ -312,7 +312,7 @@ async def test_bar_aggregation_all_accepted(fake_upstream):
         result = await bars.fetch_bars(
             fake_upstream,
             instrument=instrument("600519.SH", "a-share"),
-            period="daily",
+            period="D",
             adjustment="none",
             bar_aggregation=aggregation,
             limit=10,
@@ -328,7 +328,7 @@ async def test_unknown_asset_type_rejected(fake_upstream):
         await bars.fetch_bars(
             fake_upstream,
             instrument=instrument("600519.SH", "something-new"),
-            period="daily",
+            period="D",
             adjustment="none",
             bar_aggregation="original",
             limit=10,
@@ -344,7 +344,7 @@ async def test_missing_thscode_raises_invalid_request(fake_upstream):
         await bars.fetch_bars(
             fake_upstream,
             instrument={},
-            period="daily",
+            period="D",
             adjustment="none",
             bar_aggregation="original",
             limit=10,
@@ -363,7 +363,7 @@ async def test_missing_price_fields_tolerated(fake_upstream):
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", "a-share"),
-        period="daily",
+        period="D",
         adjustment="none",
         bar_aggregation="original",
         limit=10,
