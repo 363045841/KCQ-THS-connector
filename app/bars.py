@@ -152,7 +152,7 @@ async def fetch_bars(
     instrument: dict,
     period: str,
     adjustment: str,
-    bar_aggregation: str,
+    aggregation: str,
     limit: int,
     before_timestamp: int | None,
     now_ms: int,
@@ -160,6 +160,9 @@ async def fetch_bars(
     """取日线：校验 → 翻译区间 → 路由取数 → 解析 → 组装 KCQ 响应。"""
     thscode, asset_type = parse_thscode(instrument)
     _validate(period, adjustment, asset_type)
+    # THS 只有原生日线；其它口径必须显式拒绝，不能静默忽略。
+    if aggregation != "original":
+        raise ThsApiError(UNSUPPORTED_CAPABILITY, f"unsupported aggregation: {aggregation}")
 
     route = ROUTES.get(asset_type)
     if route is None:
@@ -197,7 +200,7 @@ async def fetch_bars(
         "instrumentId": instrument.get("id", ""),
         "period": period,
         "adjustment": adjustment,
-        "barAggregation": bar_aggregation,
+        "aggregation": aggregation,
         "timezone": TIMEZONE,
         # 必须显式返回：KCQ 内置兜底会把 CN 非指数品种当 lot(手)，
         # 而同花顺 A 股是股 → 不覆盖会放大 100 倍且图形无异常

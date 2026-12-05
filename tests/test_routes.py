@@ -25,7 +25,7 @@ BARS_BODY = {
     },
     "period": "D",
     "adjustment": "none",
-    "barAggregation": "original",
+    "aggregation": "original",
     "limit": 30,
 }
 
@@ -40,18 +40,22 @@ def test_health_live(client):
 def test_probe_declares_daily_only(client, fake_upstream):
     """probe 只声明 daily，且不声明未实现能力。"""
     fake_upstream.set_response(calendar_mod.PATH_TRADING_DAYS, {"item": []})
-    response = client.get("/api/v1/market-data/sources/ths/probe")
+    response = client.get("/api/v2/market-data/sources/ths/probe")
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["status"] == "online"
+    assert data["protocolVersion"] == "2"
+    assert [model["id"] for model in data["marketModels"]] == ["CN"]
     assert data["capabilities"]["bars"]["periods"] == ["D"]
-    for absent in ["liveBars", "timeShare", "timeShareRange", "depth", "marketTicks"]:
+    assert data["capabilities"]["aggregations"] == ["original"]
+    assert data["capabilities"]["liveBars"] is False
+    for absent in ["timeShare", "timeShareRange", "depth", "marketTicks"]:
         assert absent not in data["capabilities"]
 
 
 def test_probe_unknown_source_404(client):
     """未知 sourceId → 404。"""
-    assert client.get("/api/v1/market-data/sources/other/probe").status_code == 404
+    assert client.get("/api/v2/market-data/sources/other/probe").status_code == 404
 
 
 def test_probe_degraded_without_key(app, fake_upstream, settings):
@@ -65,14 +69,14 @@ def test_probe_degraded_without_key(app, fake_upstream, settings):
     no_key = replace(settings, api_key=None)
     application = create_app(no_key, upstream=fake_upstream)
     with TestClient(application) as test_client:
-        response = test_client.get("/api/v1/market-data/sources/ths/probe")
+        response = test_client.get("/api/v2/market-data/sources/ths/probe")
     assert response.json()["data"]["status"] == "degraded"
 
 
 def test_bars_success_envelope(client, fake_upstream):
     """bars 成功信封恰为 {data, requestId}。"""
     fake_upstream.set_default({"item": [A_SHARE_ITEM]})
-    response = client.post("/api/v1/market-data/bars", json=BARS_BODY)
+    response = client.post("/api/v2/market-data/bars", json=BARS_BODY)
     assert response.status_code == 200
     body = response.json()
     assert set(body.keys()) == {"data", "requestId"}
@@ -85,7 +89,7 @@ def test_bars_success_envelope(client, fake_upstream):
 def test_bars_unsupported_period_returns_error_envelope(client, fake_upstream):
     """请求 1min → 400 + UNSUPPORTED_CAPABILITY（触发 KCQ 源流转）。"""
     body = {**BARS_BODY, "period": "1"}
-    response = client.post("/api/v1/market-data/bars", json=body)
+    response = client.post("/api/v2/market-data/bars", json=body)
     # 必须非 2xx：KCQ httpTransport 只在 !res.ok 分支解析错误信封
     assert response.status_code == 400
     payload = response.json()
@@ -102,7 +106,7 @@ def test_bars_upstream_error_maps_to_envelope(client, fake_upstream):
         UpstreamEnvelope(code=2004, message="该数据为同花顺AI客户端专用", data=None,
                          request_id="r"),
     )
-    response = client.post("/api/v1/market-data/bars", json=BARS_BODY)
+    response = client.post("/api/v2/market-data/bars", json=BARS_BODY)
     assert response.status_code == 400
     payload = response.json()
     assert payload["error"]["code"] == "UNSUPPORTED_CAPABILITY"
@@ -116,7 +120,7 @@ def test_search_endpoint(client, fake_upstream):
                    "asset_type": "a-share", "currency": "CNY"}]},
     )
     response = client.post(
-        "/api/v1/market-data/instruments/search",
+        "/api/v2/market-data/instruments/search",
         json={"sourceId": "ths", "keyword": "茅台", "limit": 10},
     )
     assert response.status_code == 200
@@ -132,7 +136,7 @@ def test_trading_calendar_endpoint(client, fake_upstream):
                   {"date_ms": 3000, "date": "19700101"}]},
     )
     response = client.post(
-        "/api/v1/market-data/trading-calendar",
+        "/api/v2/market-data/trading-calendar",
         json={"sourceId": "ths", "anchorTimestamp": 1500, "count": 5},
     )
     assert response.status_code == 200
@@ -143,7 +147,7 @@ def test_trading_calendar_endpoint(client, fake_upstream):
 
 def test_timeshare_unsupported(client):
     """分时端点 P0 未实现 → 400 + UNSUPPORTED_CAPABILITY。"""
-    response = client.post("/api/v1/market-data/timeshare", json={})
+    response = client.post("/api/v2/market-data/timeshare", json={})
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "UNSUPPORTED_CAPABILITY"
 
@@ -163,7 +167,7 @@ def test_bars_instrument_not_found_passes_through(client, fake_upstream):
         UpstreamEnvelope(code=1002, message="Unknown thscode: 600519.SH", data=None,
                          request_id="r"),
     )
-    response = client.post("/api/v1/market-data/bars", json=BARS_BODY)
+    response = client.post("/api/v2/market-data/bars", json=BARS_BODY)
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "INSTRUMENT_NOT_FOUND"
 
@@ -176,6 +180,6 @@ def test_upstream_unavailable_is_502(client, fake_upstream):
         "/api/a-share/prices/historical",
         UpstreamEnvelope(code=5003, message="数据源不可用", data=None, request_id="r"),
     )
-    response = client.post("/api/v1/market-data/bars", json=BARS_BODY)
+    response = client.post("/api/v2/market-data/bars", json=BARS_BODY)
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"

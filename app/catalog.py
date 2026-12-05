@@ -77,8 +77,7 @@ def build_descriptor(item: dict) -> dict:
         },
     }
     session_id = session_id_of(instrument_type)
-    if session_id is not None:
-        descriptor["sessionId"] = session_id
+    descriptor["marketModelId"] = session_id or "CN"
     return descriptor
 
 

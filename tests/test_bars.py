@@ -59,7 +59,7 @@ async def test_routes_to_correct_endpoint(
         instrument=instrument(thscode, asset_type),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -76,7 +76,7 @@ async def test_date_ms_field_parsed(fake_upstream, asset_type):
         instrument=instrument("600519.SH", asset_type),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -93,7 +93,7 @@ async def test_timestamp_field_parsed(fake_upstream, asset_type):
         instrument=instrument("IC2612.CFE", asset_type),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -119,7 +119,7 @@ async def test_volume_unit_is_explicit(fake_upstream, asset_type, expected_unit)
         instrument=instrument("600519.SH", asset_type),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -139,7 +139,7 @@ async def test_adjust_mapping_for_a_share(fake_upstream, adjustment, expected_pa
         instrument=instrument("600519.SH", "a-share"),
         period="D",
         adjustment=adjustment,
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -159,7 +159,7 @@ async def test_adjust_not_sent_for_non_a_share(fake_upstream, asset_type):
         instrument=instrument("000001.SH", asset_type),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -176,7 +176,7 @@ async def test_splits_rejected(fake_upstream):
             instrument=instrument("600519.SH", "a-share"),
             period="D",
             adjustment="splits",
-            bar_aggregation="original",
+            aggregation="original",
             limit=10,
             before_timestamp=None,
             now_ms=NOW,
@@ -193,7 +193,7 @@ async def test_adjust_rejected_for_non_a_share(fake_upstream, asset_type):
             instrument=instrument("000001.SH", asset_type),
             period="D",
             adjustment="qfq",
-            bar_aggregation="original",
+            aggregation="original",
             limit=10,
             before_timestamp=None,
             now_ms=NOW,
@@ -210,7 +210,7 @@ async def test_non_daily_period_rejected(fake_upstream, period):
             instrument=instrument("600519.SH", "a-share"),
             period=period,
             adjustment="none",
-            bar_aggregation="original",
+            aggregation="original",
             limit=10,
             before_timestamp=None,
             now_ms=NOW,
@@ -226,7 +226,7 @@ async def test_start_and_end_always_sent(fake_upstream):
         instrument=instrument("IC2612.CFE", "futures"),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=30,
         before_timestamp=None,
         now_ms=NOW,
@@ -255,7 +255,7 @@ async def test_period_parameter_per_domain(
         instrument=instrument("600519.SH", asset_type),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -276,7 +276,7 @@ async def test_limit_truncates_to_last_items(fake_upstream):
         instrument=instrument("600519.SH", "a-share"),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -286,14 +286,14 @@ async def test_limit_truncates_to_last_items(fake_upstream):
 
 
 async def test_response_echoes_request_fields(fake_upstream):
-    """响应原样回传 instrumentId / period / adjustment / barAggregation。"""
+    """响应原样回传 instrumentId / period / adjustment / aggregation。"""
     fake_upstream.set_default({"item": [A_SHARE_ITEM]})
     result = await bars.fetch_bars(
         fake_upstream,
         instrument=instrument("600519.SH", "a-share"),
         period="D",
         adjustment="qfq",
-        bar_aggregation="aligned",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,
@@ -301,25 +301,24 @@ async def test_response_echoes_request_fields(fake_upstream):
     assert result["instrumentId"] == "ths:600519.SH"
     assert result["period"] == "D"
     assert result["adjustment"] == "qfq"
-    assert result["barAggregation"] == "aligned"
+    assert result["aggregation"] == "original"
     assert result["timezone"] == "Asia/Shanghai"
 
 
-async def test_bar_aggregation_all_accepted(fake_upstream):
-    """三种聚合口径均接受（同花顺日线本身即上海零点边界）。"""
+async def test_bar_aggregation_original_accepted(fake_upstream):
+    """THS 只有原生日线：original 通过，其它口径由 bars 层显式拒绝。"""
     fake_upstream.set_default({"item": [A_SHARE_ITEM]})
-    for aggregation in ["original", "aligned", "europe-traditional"]:
-        result = await bars.fetch_bars(
-            fake_upstream,
-            instrument=instrument("600519.SH", "a-share"),
-            period="D",
-            adjustment="none",
-            bar_aggregation=aggregation,
-            limit=10,
-            before_timestamp=None,
-            now_ms=NOW,
-        )
-        assert result["barAggregation"] == aggregation
+    result = await bars.fetch_bars(
+        fake_upstream,
+        instrument=instrument("600519.SH", "a-share"),
+        period="D",
+        adjustment="none",
+        aggregation="original",
+        limit=10,
+        before_timestamp=None,
+        now_ms=NOW,
+    )
+    assert result["aggregation"] == "original"
 
 
 async def test_unknown_asset_type_rejected(fake_upstream):
@@ -330,7 +329,7 @@ async def test_unknown_asset_type_rejected(fake_upstream):
             instrument=instrument("600519.SH", "something-new"),
             period="D",
             adjustment="none",
-            bar_aggregation="original",
+            aggregation="original",
             limit=10,
             before_timestamp=None,
             now_ms=NOW,
@@ -346,7 +345,7 @@ async def test_missing_thscode_raises_invalid_request(fake_upstream):
             instrument={},
             period="D",
             adjustment="none",
-            bar_aggregation="original",
+            aggregation="original",
             limit=10,
             before_timestamp=None,
             now_ms=NOW,
@@ -365,7 +364,7 @@ async def test_missing_price_fields_tolerated(fake_upstream):
         instrument=instrument("600519.SH", "a-share"),
         period="D",
         adjustment="none",
-        bar_aggregation="original",
+        aggregation="original",
         limit=10,
         before_timestamp=None,
         now_ms=NOW,

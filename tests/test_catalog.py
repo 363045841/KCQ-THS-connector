@@ -83,7 +83,7 @@ def test_build_descriptor_structure():
     assert descriptor["instrumentType"] == "stock"
     assert descriptor["exchange"] == "SH"
     assert descriptor["currency"] == "CNY"
-    assert descriptor["sessionId"] == "CN"
+    assert descriptor["marketModelId"] == "CN"
     # providerRef 是唯一路由依据
     assert descriptor["providerRef"] == {"thscode": "600519.SH", "assetType": "a-share"}
     assert descriptor["capabilities"]["bars"]["periods"] == ["D"]
@@ -99,13 +99,13 @@ def test_build_descriptor_handles_null_exchange_and_currency():
     assert descriptor["currency"] is None
 
 
-def test_build_descriptor_omits_session_for_futures():
-    """期货不设 sessionId 字段。"""
+def test_build_descriptor_assigns_cn_market_model_for_futures():
+    """期货同样落到 CN 市场模型（THS 只提供日线，不做盘中会话）。"""
     descriptor = catalog.build_descriptor(
         {"thscode": "IC2612.CFE", "name": "中证500 2612", "exchange": "CFFEX",
          "asset_type": "futures"}
     )
-    assert "sessionId" not in descriptor
+    assert descriptor["marketModelId"] == "CN"
 
 
 async def test_search_empty_keyword_skips_upstream(fake_upstream):
