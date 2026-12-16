@@ -111,8 +111,20 @@ async def test_timestamp_field_parsed(fake_upstream, asset_type):
         ("options", "contract"),
     ],
 )
-async def test_volume_unit_is_explicit(fake_upstream, asset_type, expected_unit):
-    """量纲必须显式返回：A股/指数/ETF=股，期货/期权=手。"""
+async def test_volume_unit_declared_on_descriptor(fake_upstream, asset_type, expected_unit):
+    """成交量单位由品种描述声明，不在 K 线响应里重复。"""
+    from app import catalog
+
+    descriptor = catalog.build_descriptor(
+        {
+            "thscode": "600519.SH",
+            "name": "贵州茅台",
+            "exchange": "SH",
+            "asset_type": asset_type,
+            "currency": "CNY",
+        }
+    )
+    assert descriptor["volumeUnit"] == expected_unit
     fake_upstream.set_default({"item": [A_SHARE_ITEM]})
     result = await bars.fetch_bars(
         fake_upstream,
@@ -124,7 +136,7 @@ async def test_volume_unit_is_explicit(fake_upstream, asset_type, expected_unit)
         before_timestamp=None,
         now_ms=NOW,
     )
-    assert result["volumeUnit"] == expected_unit
+    assert "volumeUnit" not in result
 
 
 @pytest.mark.parametrize(
@@ -285,8 +297,8 @@ async def test_limit_truncates_to_last_items(fake_upstream):
     assert result["items"][-1]["timestamp"] == 1_797_000_000_000 + 49 * 86_400_000
 
 
-async def test_response_echoes_request_fields(fake_upstream):
-    """响应原样回传 instrumentId / period / adjustment / aggregation。"""
+async def test_response_omits_request_echoes(fake_upstream):
+    """响应只返回 items 与 olderData，不再重复请求字段和推导字段。"""
     fake_upstream.set_default({"item": [A_SHARE_ITEM]})
     result = await bars.fetch_bars(
         fake_upstream,
@@ -298,11 +310,8 @@ async def test_response_echoes_request_fields(fake_upstream):
         before_timestamp=None,
         now_ms=NOW,
     )
-    assert result["instrumentId"] == "ths:600519.SH"
-    assert result["period"] == "D"
-    assert result["adjustment"] == "qfq"
-    assert result["aggregation"] == "original"
-    assert result["timezone"] == "Asia/Shanghai"
+    assert set(result.keys()) == {"items", "olderData"}
+    assert result["olderData"] == "exhausted"
 
 
 async def test_bar_aggregation_original_accepted(fake_upstream):
@@ -318,7 +327,7 @@ async def test_bar_aggregation_original_accepted(fake_upstream):
         before_timestamp=None,
         now_ms=NOW,
     )
-    assert result["aggregation"] == "original"
+    assert set(result.keys()) == {"items", "olderData"}
 
 
 async def test_unknown_asset_type_rejected(fake_upstream):

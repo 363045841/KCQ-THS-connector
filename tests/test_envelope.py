@@ -23,12 +23,6 @@ def test_fail_envelope_shape():
     assert envelope["error"] == {"code": "INVALID_REQUEST", "message": "bad"}
 
 
-def test_fail_with_details():
-    """details 存在时才带该字段。"""
-    envelope = fail("UNKNOWN", "x", {"k": "v"})
-    assert envelope["error"]["details"] == {"k": "v"}
-
-
 def test_request_ids_are_unique():
     """每次调用生成不同 requestId。"""
     assert ok({})["requestId"] != ok({})["requestId"]

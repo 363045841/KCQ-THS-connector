@@ -24,4 +24,4 @@ async def fetch_trading_calendar(
         if isinstance(item, dict) and isinstance(item.get("date_ms"), (int, float))
     )
     future = [ts for ts in timestamps if ts > anchor_timestamp]
-    return {"anchorTimestamp": anchor_timestamp, "futureTimestamps": future[:count]}
+    return {"futureTimestamps": future[:count]}

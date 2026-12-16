@@ -90,13 +90,15 @@ def test_build_descriptor_structure():
 
 
 def test_build_descriptor_handles_null_exchange_and_currency():
-    """上游 exchange/currency 可能为 null → 用 ""/None。"""
+    """上游 exchange/currency 为 null 时缺省字段按协议规则省略。"""
     descriptor = catalog.build_descriptor(
         {"thscode": "885525.TI", "name": "白酒概念", "exchange": None,
          "asset_type": "a-share-index", "currency": None}
     )
     assert descriptor["exchange"] == ""
-    assert descriptor["currency"] is None
+    assert "currency" not in descriptor
+    assert descriptor["capabilities"]["tradingCalendar"] is True
+    assert descriptor["capabilities"]["timeShare"] is False
 
 
 def test_build_descriptor_assigns_cn_market_model_for_futures():

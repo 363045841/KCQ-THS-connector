@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass
 
 from .errors import INVALID_RESPONSE
+from .protocol_models import ErrorBody, ErrorEnvelope, ProtocolErrorCode, SuccessEnvelope
 
 
 def new_request_id() -> str:
@@ -17,19 +18,19 @@ def new_request_id() -> str:
 
 
 def ok(data: object) -> dict:
-    """KCQ 成功信封：{"data": …, "requestId": …}。"""
-    return {"data": data, "requestId": new_request_id()}
+    """按协议生成的成功信封输出 {"data": 数据, "requestId": …}。"""
+    payload = data.model_dump(mode="json", by_alias=True, exclude_unset=True) if hasattr(data, "model_dump") else data
+    return SuccessEnvelope(data=payload, requestId=new_request_id()).model_dump(
+        mode="json", by_alias=True, exclude_unset=True
+    )
 
 
-def fail(code: str, message: str, details: dict | None = None) -> dict:
-    """KCQ 错误信封：{"error": {"code","message","details"?}, "requestId": …}。
-
-    code 必须是 KCQ MarketDataErrorCode 之一。
-    """
-    error: dict = {"code": code, "message": message}
-    if details is not None:
-        error["details"] = details
-    return {"error": error, "requestId": new_request_id()}
+def fail(code: str, message: str) -> dict:
+    """按协议生成的失败信封输出，错误码与字段以 Schema 为准。"""
+    return ErrorEnvelope(
+        error=ErrorBody(code=ProtocolErrorCode(code), message=message),
+        requestId=new_request_id(),
+    ).model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
 @dataclass(frozen=True)

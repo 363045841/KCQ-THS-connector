@@ -28,10 +28,19 @@ ASSET_TYPE_TO_INSTRUMENT_TYPE: dict[str, str] = {
 # 复用 KCQ 内置会话的品种类型（CN = 沪深A股时段，已内置，无需新增 marketSessions）
 _CN_SESSION_INSTRUMENT_TYPES = frozenset({"stock", "index", "etf"})
 
-# 各品种类型的复权能力：仅 A 股支持复权
+# 复权能力：仅 A 股支持复权
 _ADJUSTABLE_INSTRUMENT_TYPES = frozenset({"stock"})
 _FULL_ADJUSTMENTS = ("none", "qfq", "hfq")
 _NONE_ADJUSTMENTS = ("none",)
+
+# 成交量单位：由品种描述一次声明，不在每次响应里重复。
+VOLUME_UNITS: dict[str, str] = {
+    "a-share": "share",
+    "a-share-index": "share",
+    "fund-etf": "share",
+    "futures": "contract",
+    "options": "contract",
+}
 
 
 def instrument_type_of(asset_type: str | None) -> str:
@@ -69,13 +78,17 @@ def build_descriptor(item: dict) -> dict:
         "name": str(item.get("name", "") or ""),
         "instrumentType": instrument_type,
         "exchange": exchange if isinstance(exchange, str) else "",
-        "currency": currency if isinstance(currency, str) else None,
         # providerRef 是唯一路由依据：KCQ 只原样带回，不解析
         "providerRef": {"thscode": thscode, "assetType": asset_type or ""},
+        "volumeUnit": VOLUME_UNITS.get(asset_type or "", "share"),
         "capabilities": {
-            "bars": {"periods": ["D"], "adjustments": adjustments_of(instrument_type)}
+            "bars": {"periods": ["D"], "adjustments": adjustments_of(instrument_type)},
+            "tradingCalendar": True,
+            "timeShare": False,
         },
     }
+    if isinstance(currency, str):
+        descriptor["currency"] = currency
     session_id = session_id_of(instrument_type)
     descriptor["marketModelId"] = session_id or "CN"
     return descriptor

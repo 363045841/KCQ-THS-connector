@@ -19,8 +19,6 @@ BARS_BODY = {
     "sourceId": "ths",
     "instrument": {
         "id": "ths:600519.SH",
-        "symbol": "600519.SH",
-        "exchange": "SH",
         "providerRef": {"thscode": "600519.SH", "assetType": "a-share"},
     },
     "period": "D",
@@ -38,7 +36,7 @@ def test_health_live(client):
 
 
 def test_probe_declares_daily_only(client, fake_upstream):
-    """probe 只声明 daily，且不声明未实现能力。"""
+    """probe 只声明 daily，且按协议给出完整必填能力字段。"""
     fake_upstream.set_response(calendar_mod.PATH_TRADING_DAYS, {"item": []})
     response = client.get("/api/v2/market-data/sources/ths/probe")
     assert response.status_code == 200
@@ -49,8 +47,10 @@ def test_probe_declares_daily_only(client, fake_upstream):
     assert data["capabilities"]["bars"]["periods"] == ["D"]
     assert data["capabilities"]["aggregations"] == ["original"]
     assert data["capabilities"]["liveBars"] is False
-    for absent in ["timeShare", "timeShareRange", "depth", "marketTicks"]:
+    assert data["capabilities"]["timeShare"] is False
+    for absent in ["timeShareRange", "depth", "marketTicks", "tradingCalendar"]:
         assert absent not in data["capabilities"]
+    assert "latencyMs" not in data
 
 
 def test_probe_unknown_source_404(client):
@@ -81,8 +81,7 @@ def test_bars_success_envelope(client, fake_upstream):
     body = response.json()
     assert set(body.keys()) == {"data", "requestId"}
     data = body["data"]
-    assert data["volumeUnit"] == "share"
-    assert data["timezone"] == "Asia/Shanghai"
+    assert set(data.keys()) == {"items", "olderData"}
     assert len(data["items"]) == 1
 
 
@@ -137,12 +136,22 @@ def test_trading_calendar_endpoint(client, fake_upstream):
     )
     response = client.post(
         "/api/v2/market-data/trading-calendar",
-        json={"sourceId": "ths", "anchorTimestamp": 1500, "count": 5},
+        json={
+            "sourceId": "ths",
+            "instrument": {
+                "id": "ths:600519.SH",
+                "providerRef": {"thscode": "600519.SH", "assetType": "a-share"},
+            },
+            "period": "D",
+            "adjustment": "none",
+            "aggregation": "original",
+            "anchorTimestamp": 1500,
+            "count": 5,
+        },
     )
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["anchorTimestamp"] == 1500
-    assert data["futureTimestamps"] == [2000, 3000]
+    assert data == {"futureTimestamps": [2000, 3000]}
 
 
 def test_timeshare_unsupported(client):
