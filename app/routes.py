@@ -67,7 +67,7 @@ def _probe_capabilities() -> SourceCapabilities:
     return SourceCapabilities.model_validate(
         {
             "instrumentTypes": ["stock", "index", "etf", "fund", "future", "option"],
-            "bars": {"periods": ["D"], "adjustments": ["none", "qfq", "hfq"]},
+            "bars": {"periods": [bars_mod.SUPPORTED_PERIOD], "adjustments": ["none", "qfq", "hfq"]},
             "aggregations": ["original"],
             "liveBars": False,
             "timeShare": False,
@@ -143,7 +143,7 @@ async def bars(request: Request):
     result = await bars_mod.fetch_bars(
         upstream,
         instrument=instrument,
-        period=req.period.value,
+        period=req.period.root,
         adjustment=req.adjustment.value,
         aggregation=req.aggregation.value,
         limit=req.limit,

@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+from .bars import SUPPORTED_PERIOD
 from .upstream import ThsUpstream
 
 # 本连接器在 KCQ 侧的数据源 ID
@@ -82,7 +83,7 @@ def build_descriptor(item: dict) -> dict:
         "providerRef": {"thscode": thscode, "assetType": asset_type or ""},
         "volumeUnit": VOLUME_UNITS.get(asset_type or "", "share"),
         "capabilities": {
-            "bars": {"periods": ["D"], "adjustments": adjustments_of(instrument_type)},
+            "bars": {"periods": [SUPPORTED_PERIOD], "adjustments": adjustments_of(instrument_type)},
             "tradingCalendar": True,
             "timeShare": False,
         },
