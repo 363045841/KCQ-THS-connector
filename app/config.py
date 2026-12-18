@@ -6,8 +6,19 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _default_data_root() -> str:
+    """数据根目录：`KCQ_CONNECTOR_DATA_ROOT`，缺省当前工作目录。"""
+    return os.environ.get("KCQ_CONNECTOR_DATA_ROOT") or os.getcwd()
+
+
+def _proxy_env() -> dict[str, str]:
+    """启动时代理相关环境变量快照，供 network 模块解析 environment 模式。"""
+    keys = ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy")
+    return {key: value for key in keys if (value := os.environ.get(key)) is not None}
 
 # 默认上游地址（同花顺金融数据 API）
 DEFAULT_BASE_URL = "https://fuyao.aicubes.cn"
@@ -37,6 +48,8 @@ class Settings:
     timeout_s: float
     max_retries: int
     retry_backoff_s: float
+    data_root: str = field(default_factory=_default_data_root)
+    proxy_env: dict[str, str] = field(default_factory=_proxy_env)
 
     @property
     def has_api_key(self) -> bool:
@@ -54,4 +67,6 @@ def load_settings() -> Settings:
         timeout_s=float(os.environ.get("THS_TIMEOUT_S", "20.0")),
         max_retries=int(os.environ.get("THS_MAX_RETRIES", "2")),
         retry_backoff_s=float(os.environ.get("THS_RETRY_BACKOFF_S", "1.0")),
+        data_root=_default_data_root(),
+        proxy_env=_proxy_env(),
     )

@@ -16,6 +16,7 @@ class FakeUpstream:
         self.calls: list[tuple[str, dict]] = []
         self._responses: dict[str, object] = {}
         self._default: object | None = None
+        self.resets = 0
 
     def set_response(self, path: str, data: dict) -> None:
         """为指定 path 预置成功响应（code=0）。"""
@@ -63,6 +64,10 @@ class FakeUpstream:
         """兼容真实客户端接口。"""
         return None
 
+    async def reset(self) -> None:
+        """兼容真实客户端接口：代理配置更新后的重置钩子。"""
+        self.resets += 1
+
     def calls_for(self, path: str) -> list[dict]:
         """取某 path 的全部调用参数。"""
         return [params for called_path, params in self.calls if called_path == path]
@@ -75,7 +80,7 @@ def fake_upstream() -> FakeUpstream:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path) -> Settings:
     """测试用配置（不读真实环境）。"""
     return Settings(
         api_key="test-key",
@@ -84,6 +89,7 @@ def settings() -> Settings:
         timeout_s=5.0,
         max_retries=2,
         retry_backoff_s=0.0,
+        data_root=str(tmp_path),
     )
 
 

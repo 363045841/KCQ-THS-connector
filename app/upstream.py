@@ -7,10 +7,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import socket
+import time
+from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
 from .config import Settings
+from .connector_network import NetworkManager, resolve_proxy_url
 from .envelope import EnvelopeParseError, UpstreamEnvelope, parse_upstream
 from .errors import (
     CODE_OK,
@@ -49,36 +54,37 @@ class ThsUpstream:
     官方明确要求限流后"不要立即连续重试"，故退避为 base * 2^attempt。
     """
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, network: NetworkManager) -> None:
         self._settings = settings
+        self._network = network
         self._client: httpx.AsyncClient | None = None
 
     def _ensure_client(self) -> httpx.AsyncClient:
-        """惰性创建复用的 AsyncClient（连接池）。
-
-        trust_env=False 是刻意的：同花顺为境内服务，实测直连可达，不需要代理。
-        更关键的是，本机 HTTP_PROXY 指向 127.0.0.1:7078（用于境外站点），而
-        NO_PROXY 含 `[::1]` —— httpx 0.28.1 解析该 IPv6 方括号写法会抛
-        `InvalidURL: Invalid port: ':1]'`，导致客户端根本构造不出来。
-        关闭 env 代理读取可同时规避这两个问题。
-        """
+        """按当前网络配置创建连接池；保存配置后 reset() 让新代理生效。"""
         if self._client is None:
             headers = {"Accept": "application/json"}
             if self._settings.api_key:
                 headers["X-api-key"] = self._settings.api_key
+            proxy_url = self._network.resolve(self._settings.base_url)
             self._client = httpx.AsyncClient(
                 base_url=self._settings.base_url,
                 headers=headers,
                 timeout=self._settings.timeout_s,
                 trust_env=False,
+                proxy=proxy_url,
             )
         return self._client
 
+    async def reset(self) -> None:
+        """关闭当前上游连接池，用于代理配置热切换。"""
+        if self._client is not None:
+            client = self._client
+            self._client = None
+            await client.aclose()
+
     async def aclose(self) -> None:
         """关闭底层连接池。"""
-        if self._client is not None:
-            await self._client.aclose()
-            self._client = None
+        await self.reset()
 
     async def get(self, path: str, params: dict | None = None) -> UpstreamEnvelope:
         """发 GET 请求并解包；业务错误抛 ThsApiError。
@@ -141,3 +147,42 @@ class ThsUpstream:
                 upstream_code=envelope.code,
             )
         return envelope
+
+
+async def test_network_egress(
+    manager: NetworkManager,
+    config: dict[str, Any],
+    base_url: str,
+) -> dict[str, Any]:
+    """用候选配置访问上游基线地址，按阶段返回成功耗时或失败原因。"""
+    started = time.monotonic()
+    target = base_url.rstrip("/") + "/"
+    try:
+        proxy_url = resolve_proxy_url(config, target, manager.original_environ)
+    except ValueError as exc:
+        return {"status": "failed", "stage": "proxy-connect", "message": str(exc)}
+    if proxy_url is not None:
+        parsed = urlsplit(proxy_url)
+        try:
+            with socket.create_connection((parsed.hostname or "", parsed.port or 80), timeout=5):
+                pass
+        except OSError as exc:
+            return {
+                "status": "failed",
+                "stage": "proxy-connect",
+                "message": f"代理不可用 {parsed.hostname}:{parsed.port}：{exc}",
+            }
+    try:
+        async with httpx.AsyncClient(proxy=proxy_url, trust_env=False, timeout=8.0) as client:
+            response = await client.get(target)
+    except httpx.ProxyError as exc:
+        return {"status": "failed", "stage": "proxy-handshake", "message": str(exc)}
+    except httpx.HTTPError as exc:
+        return {"status": "failed", "stage": "upstream", "message": str(exc)}
+    if response.status_code >= 500:
+        return {
+            "status": "failed",
+            "stage": "upstream",
+            "message": f"上游返回 HTTP {response.status_code}",
+        }
+    return {"status": "ok", "latencyMs": int((time.monotonic() - started) * 1000)}
